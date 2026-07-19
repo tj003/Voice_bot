@@ -1,0 +1,150 @@
+# Whirlpool Customer Care Voice Bot
+
+A voice-based customer support agent built on Sarvam AI (Saarika for speech-to-text, `sarvam-105b` for reasoning, Bulbul for text-to-speech), with customer data lookup from an Excel sheet.
+
+The bot answers calls, verifies the customer by phone number or customer ID, answers warranty/purchase questions, and logs complaints — all through voice, in English, Hindi, or Hinglish.
+
+---
+
+## Features
+
+- **Silence-based recording** — listens until you stop talking, instead of a fixed timer that cuts you off mid-sentence
+- **Auto language detection** — understands English, Hindi, and code-mixed Hinglish speech
+- **Noise-tolerant lookups** — matches phone numbers/customer IDs even with STT punctuation errors or an extra misheard digit
+- **Grounded responses** — never invents product names, warranty status, or purchase data; only states what the Excel lookup actually returns
+- **Two-step complaint confirmation** — reads back the issue and waits for a "yes" before logging, so mishearings don't get logged as real complaints
+- **Neutral tone under pressure** — stays calm and professional if the customer is abusive, without escalating or over-apologizing
+- **Natural call ending** — recognizes when the customer is done and closes the call itself
+- **Per-turn latency logging** — prints how long STT, LLM, and TTS each take, so bottlenecks are visible
+
+---
+
+## Requirements
+
+- Python 3.9+
+- A working microphone and speakers/headset
+- A [Sarvam AI](https://dashboard.sarvam.ai) account and API subscription key
+
+---
+
+## Setup
+
+### 1. Install dependencies
+
+```bash
+pip install sounddevice scipy sarvamai pandas openpyxl
+```
+
+If `sounddevice` fails to install or import on Linux, install PortAudio first:
+
+```bash
+sudo apt-get install libportaudio2 portaudio19-dev
+```
+
+### 2. Set your API key
+
+**Linux / macOS**
+```bash
+export SARVAM_API_KEY="your_key_here"
+```
+
+**Windows PowerShell**
+```powershell
+$env:SARVAM_API_KEY="your_key_here"
+```
+
+### 3. Add your customer data
+
+Place a file named `customers.xlsx` in the same folder as the script, with these exact column headers:
+
+| CustomerID | Name | Phone | Product | PurchaseDate | WarrantyStatus | ComplaintHistory |
+|---|---|---|---|---|---|---|
+| WHR1001 | Tushar Jadhav | 9876543210 | Whirlpool 190L Refrigerator | 2024-03-15 | Active | None |
+
+A sample file with 6 test customers is included — replace it with real data when ready.
+
+### 4. Find and set your microphone device
+
+List available audio devices:
+
+```python
+import sounddevice as sd
+print(sd.query_devices())
+```
+
+Find your microphone's index in the list (look for the `>` marker showing the current default, and check it's actually your intended mic — Bluetooth headsets in particular often aren't the default). Set it in the script:
+
+```python
+MIC_DEVICE = 2  # replace with your device's index
+```
+
+---
+
+## Running
+
+```bash
+python voice_bot.py
+```
+
+The bot will greet you and ask for your phone number or customer ID. Speak naturally — it waits for you to finish rather than cutting you off. Press `Ctrl+C` at any time to end the call manually, or just tell the bot you're done ("thank you, that's all") and it will close the call itself.
+
+---
+
+## Configuration reference
+
+All settings are at the top of `voice_bot.py`:
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `MIC_DEVICE` | Input device index | `2` |
+| `SAMPLE_RATE` | Recording sample rate (Hz) | `16000` |
+| `TTS_SPEAKER` | Voice used for replies | `"anand"` |
+| `TTS_MODEL` | `bulbul:v3` (natural, slower) or `bulbul:v2` (faster, more robotic) | `"bulbul:v3"` |
+| `LANGUAGE_CODE` | STT language mode — `"unknown"` auto-detects per utterance | `"unknown"` |
+| `TTS_LANGUAGE_CODE` | Language the bot speaks replies in | `"en-IN"` |
+| `EXCEL_PATH` | Path to customer data file | `"customers.xlsx"` |
+| `COMPLAINT_LOG_PATH` | Where logged complaints are saved | `"complaints_log.csv"` |
+| `MAX_HISTORY_TURNS` | How many conversation turns are kept in context | `12` |
+
+### Tuning silence detection
+
+In `record_audio()`:
+
+- **Cuts you off too early** → increase `silence_duration` (try `1.5`–`1.8`)
+- **Never stops listening / picks up background noise as speech** → increase `silence_threshold` (try `500`–`800`)
+- **Doesn't detect your voice at all** → decrease `silence_threshold` (try `150`–`200`)
+
+---
+
+## Reading the latency output
+
+Each turn prints:
+
+```
+⏱️  STT: 0.46s | LLM: 0.62s | TTS+playback: 14.24s
+    (TTS generation: 12.90s | playback: 1.34s)
+```
+
+If `TTS generation` is consistently the slow part (it usually is, and scales with reply length), try:
+1. Switching `TTS_MODEL` to `"bulbul:v2"` (note: v2 uses different speaker names — `anushka`, `manisha`, `vidya`, `arya`, `abhilash`, `karun`, `hitesh`)
+2. Keeping bot replies shorter (already enforced in the system prompt, but worth checking)
+3. For a real production deployment, migrating `speak()` to Sarvam's streaming TTS (WebSocket) API so playback starts before generation finishes
+
+---
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `voice_bot.py` | Main application |
+| `customers.xlsx` | Customer database (sample data included) |
+| `complaints_log.csv` | Auto-created log of all complaints filed (appears after first complaint) |
+
+---
+
+## Known limitations / next steps for production
+
+- **Abuse handling is prompt-based, not code-enforced.** For a real deployment, add a keyword/classifier backstop in code that forces escalation to a human regardless of what the LLM decides.
+- **PII protection.** `customers.xlsx` contains names, phone numbers, and complaint history — this needs to be encrypted at rest and access-controlled before going anywhere near production, not left as a plain spreadsheet.
+- **JSON parsing from the LLM isn't 100% guaranteed.** `sarvam-105b` is a general chat model, not fine-tuned for strict structured output — if it occasionally breaks format, the bot currently asks the customer to repeat rather than crashing, but a retry-with-stricter-reminder step would be more robust.
+- **No refund/replacement approval logic** — by design, the bot always escalates these to a human rather than deciding itself.
