@@ -1,0 +1,8 @@
+TicketID,CustomerID,IssueDescription,Timestamp,Status
+TKT-DF34FEE3,9876543210,Whirlpool 190L refrigerator is not washing properly.,2026-07-19T19:15:23,Open
+TKT-0B8BB51E,9012345678,"Refrigerator not cooling properly, with a previous complaint already pending resolution.",2026-07-19T19:21:24,Open
+TKT-D1F7FA09,9823456712,The washing machine is making noise and not washing clothes properly.,2026-07-19T19:23:59,Open
+TKT-BCCDBE39,9911223344,Customer's AC is not cooling.,2026-07-19T19:27:22,Open
+TKT-193BB481,9876543210,The pace is faulty and not hitting properly.,2026-07-19T19:30:29,Open
+TKT-0BB89736,9012345678,"The refrigerator is not cooling properly, even when set to 16 degrees.",2026-07-19T19:36:29,Open
+TKT-8056CF5C,9898989898,Top-load refrigerator is not producing cold air like an AC.,2026-07-19T19:39:52,Open

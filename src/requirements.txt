@@ -1,0 +1,7 @@
+faster-whisper
+sounddevice
+scipy 
+sarvamai
+piper-tts
+python-dotenv
+pandas
